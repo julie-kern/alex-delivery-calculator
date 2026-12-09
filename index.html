@@ -35,14 +35,13 @@
 </section>
 <section aria-label="Private breakdown">
 <h2>For Alex only</h2>
-<p>Minimum to charge <strong id="floor">—</strong></p>
-<p>Amount left after estimated costs and Alex’s pay <strong id="profit">—</strong></p>
+<p>Lowest quote allowed <strong id="floor">—</strong></p>
+<p>Left for your time and bills <strong id="profit">—</strong></p>
 <small id="breakdown"></small>
 </section>
 <details>
 <summary>Base pricing settings</summary>
-<small>Starting estimates. Adjust overhead and mileage to reflect your costs. Include each cost once.</small>
-<label>Overhead per job ($)<input id="overhead" type="number" min="0" step=".01" value="75" required></label>
+<small>Starting estimates. Adjust mileage and pay rates to reflect your costs and goals.</small>
 <label>Truck and trailer cost per mile ($)<input id="vehicle" type="number" min="0" step=".01" value="1.25" required></label>
 <label>Alex’s target pay per hour ($)<input id="owner" type="number" min="0" step=".01" value="50" required></label>
 <label>Easy helper pay per hour ($)<input id="easy" type="number" min="0" step=".01" value="15" required></label>
@@ -57,7 +56,7 @@
 const field = id => document.getElementById(id);
 const number = id => field(id).valueAsNumber || 0;
 const money = value => new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'}).format(value);
-const settings = ['overhead','vehicle','owner','easy','medium','hard','minimum','margin'];
+const settings = ['vehicle','owner','easy','medium','hard','minimum','margin'];
 const jobInputs = ['miles','hours','minutes','helperHours','helperMinutes','extras','discount'];
 const key = 'alex-delivery-pricing-v3';
 const form = field('calculator');
@@ -96,20 +95,20 @@ function calculate() {
   const alexPay = duration('hours','minutes') * number('owner');
   const helperPay = helper ? duration(...helperInputs) * number(helper) : 0;
   const vehicle = number('miles') * number('vehicle');
-  const overhead = number('overhead');
   const extras = number('extras');
-  const estimatedCost = alexPay + helperPay + vehicle + overhead + extras;
-  const floor = Math.ceil((Math.max(number('minimum'), estimatedCost) - 1e-9) * 100) / 100;
-  const target = Math.max(floor, estimatedCost / (1 - number('margin') / 100));
+  const jobCosts = helperPay + vehicle + extras;
+  const targetCost = alexPay + jobCosts;
+  const floor = Math.ceil((Math.max(number('minimum'), jobCosts) - 1e-9) * 100) / 100;
+  const target = Math.max(floor, targetCost / (1 - number('margin') / 100));
   const suggested = Math.ceil((target - 1e-9) / 5) * 5;
   const total = Math.round(suggested * (100 - number('discount'))) / 100;
   field('suggested').textContent = money(suggested);
   field('floor').textContent = money(floor);
   field('total').textContent = money(total);
-  field('profit').textContent = money(total - estimatedCost);
+  field('profit').textContent = money(total - jobCosts);
   field('breakdown').textContent = [
-    ['Alex’s pay',alexPay],['Helper pay',helperPay],['Truck and trailer',vehicle],
-    ['Overhead',overhead],['Other costs',extras]
+    ['Your target pay',alexPay],['Helper pay',helperPay],['Truck and trailer',vehicle],
+    ['Other costs',extras]
   ].map(([label, amount]) => label + ' ' + money(amount)).join(' · ');
   if (total < floor) {
     field('warning').textContent = 'Below your minimum by ' + money(floor - total) + '. Reduce the discount to copy this quote.';
