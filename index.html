@@ -35,7 +35,6 @@
 </section>
 <section aria-label="Private breakdown">
 <h2>For Alex only</h2>
-<p>Lowest quote allowed <strong id="floor">—</strong></p>
 <p>Left for your time and bills <strong id="profit">—</strong></p>
 <small id="breakdown"></small>
 </section>
@@ -87,7 +86,7 @@ function calculate() {
   field('warning').textContent = '';
   field('prompt').hidden = ready;
   if (!ready) {
-    for (const id of ['suggested','total','floor','profit']) field(id).textContent = '—';
+    for (const id of ['suggested','total','profit']) field(id).textContent = '—';
     field('breakdown').textContent = '';
     field('prompt').textContent = 'Enter valid miles and job time. If using a helper, enter paid helper time.';
     return;
@@ -103,7 +102,6 @@ function calculate() {
   const suggested = Math.ceil((target - 1e-9) / 5) * 5;
   const total = Math.round(suggested * (100 - number('discount'))) / 100;
   field('suggested').textContent = money(suggested);
-  field('floor').textContent = money(floor);
   field('total').textContent = money(total);
   field('profit').textContent = money(total - jobCosts);
   field('breakdown').textContent = [
@@ -111,7 +109,7 @@ function calculate() {
     ['Other costs',extras]
   ].map(([label, amount]) => label + ' ' + money(amount)).join(' · ');
   if (total < floor) {
-    field('warning').textContent = 'Below your minimum by ' + money(floor - total) + '. Reduce the discount to copy this quote.';
+    field('warning').textContent = 'This quote is below your job minimum by ' + money(floor - total) + '. Reduce the discount to copy this quote.';
   } else {
     field('copy').disabled = false;
   }
