@@ -1,1 +1,148 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alex's Delivery Calculator</title><style>body{font:18px system-ui;background:#eef2f4;color:#18332d;max-width:440px;margin:auto;padding:24px}label{display:block;margin:16px 0}input{box-sizing:border-box;display:block;width:100%;padding:12px;font:inherit;border:1px solid #aaa;border-radius:8px}section,details{background:white;padding:20px;border-radius:12px;margin:16px 0}output{font-size:42px;font-weight:bold}button{padding:12px;width:100%;font:inherit}</style><h1>Delivery calculator</h1><section><label>Billable miles<input id="m" type="number" min="0" step="any" required placeholder="Required"></label><label>Alex's labor hours<input id="h" type="number" min="0" step="any" required placeholder="Required"></label><label>Helper hours<input id="j" type="number" min="0" step="any" value="0"></label><label>Extra charges ($)<input id="e" type="number" min="0" step="any" value="0"></label></section><section>Customer quote<br><output id="q"></output><p id="b"></p><p style="font-size:14px">Enter miles and labor hours to copy your quote. Enter 0 if applicable.</p><button id="copy" disabled>Copy quote</button></section><details><summary>Adjust rates</summary><label>Base fee<input id="a" type="number" min="0" value="75"></label><label>Per mile<input id="r" type="number" min="0" step="any" value="1.25"></label><label>Alex per hour<input id="l" type="number" min="0" value="50"></label><label>Helper per hour<input id="k" type="number" min="0" value="35"></label><label>Minimum<input id="n" type="number" min="0" value="125"></label></details><p>Rounded up to nearest $5, subject to minimum.</p><script>const $=i=>document.getElementById(i),v=i=>Math.max(0,Number($(i).value)||0),money=n=>'$'+n.toFixed(2);function calc(){$("copy").disabled=!["m","h"].every(i=>$(i).value.trim()!==""&&$(i).validity.valid);$("copy").textContent="Copy quote";let s=[v('a'),v('m')*v('r'),v('h')*v('l'),v('j')*v('k'),v('e')];$('q').textContent=money(['m','h','j','e'].every(i=>v(i)===0)?v('a'):Math.ceil(((['m','h','j','e'].every(i=>v(i)===0)?v('a'):Math.max(v('n'),s.reduce((a,b)=>a+b,0)))-1e-9)/5)*5);$('b').textContent=['Base','Mileage','Labor','Helper','Extras'].map((x,i)=>x+': '+money(s[i])).join(' · ')}document.querySelectorAll('input').forEach(x=>x.oninput=calc);$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('Delivery quote: '+$('q').textContent);$('copy').textContent='Copied!'}catch{alert('Please copy the displayed quote.')}};calc()</script></html>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alex’s Delivery Calculator</title>
+<style>
+*{box-sizing:border-box}body{font:17px system-ui;background:#eef2f4;color:#18332d;max-width:520px;margin:auto;padding:20px}h1,h2,p{margin:0 0 12px}h2{font-size:1.15rem}section,details{background:white;padding:18px;border-radius:12px;margin:14px 0}label{display:block;margin:12px 0}input,select,button{display:block;width:100%;padding:10px;font:inherit;border:1px solid #778680;border-radius:8px;color:inherit}button{background:#18332d;color:white;margin-top:10px}button:disabled{opacity:.5}small{display:block;color:#435953}.time{display:grid;grid-template-columns:1fr 1fr;gap:12px}output{display:block;font-size:2rem;font-weight:bold}summary{cursor:pointer}#warning{color:#8c310c} [hidden]{display:none!important}
+</style>
+<h1>Delivery calculator</h1>
+<form id="calculator">
+<section aria-label="Job details">
+<label>Total job miles<input id="miles" type="number" min="0" step="any" required inputmode="decimal"></label>
+<small>Include pickup, delivery, any dump stop, and the return trip if needed.</small>
+<div class="time">
+<label>Alex’s hours<input id="hours" type="number" min="0" step="1" inputmode="numeric"></label>
+<label>Alex’s minutes<input id="minutes" type="number" min="0" max="59" step="1" inputmode="numeric"></label>
+</div>
+<small>Include driving, loading, unloading, and waiting.</small>
+<label>Helper<select id="helper"><option value="">No helper</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+<div id="helperTime" class="time" hidden>
+<label>Paid helper hours<input id="helperHours" type="number" min="0" step="1" inputmode="numeric"></label>
+<label>Paid helper minutes<input id="helperMinutes" type="number" min="0" max="59" step="1" inputmode="numeric"></label>
+</div>
+<label>Disposal and other direct costs ($)<input id="extras" type="number" min="0" step=".01" inputmode="decimal"></label>
+</section>
+<section aria-label="Quote">
+<h2>Suggested customer quote</h2>
+<output id="suggested">—</output>
+<p id="prompt">Enter total miles and Alex’s time to calculate a quote.</p>
+<label>Optional discount (%)<input id="discount" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+<p>Customer total <strong id="total">—</strong></p>
+<p id="warning" role="status"></p>
+<button type="button" id="copy" disabled>Copy customer quote</button>
+<button type="button" id="reset">New quote</button>
+</section>
+<section aria-label="Private breakdown">
+<h2>For Alex only</h2>
+<p>Minimum to charge <strong id="floor">—</strong></p>
+<p>Amount left after estimated costs and Alex’s pay <strong id="profit">—</strong></p>
+<small id="breakdown"></small>
+</section>
+<details>
+<summary>Base pricing settings</summary>
+<small>Starting estimates. Adjust overhead and mileage to reflect your costs. Include each cost once.</small>
+<label>Overhead per job ($)<input id="overhead" type="number" min="0" step=".01" value="75" required></label>
+<label>Truck and trailer cost per mile ($)<input id="vehicle" type="number" min="0" step=".01" value="1.25" required></label>
+<label>Alex’s target pay per hour ($)<input id="owner" type="number" min="0" step=".01" value="50" required></label>
+<label>Easy helper pay per hour ($)<input id="easy" type="number" min="0" step=".01" value="15" required></label>
+<label>Medium helper pay per hour ($)<input id="medium" type="number" min="0" step=".01" value="20" required></label>
+<label>Hard helper pay per hour ($)<input id="hard" type="number" min="0" step=".01" value="25" required></label>
+<label>Minimum service charge ($)<input id="minimum" type="number" min="0" step=".01" value="125" required></label>
+<label>Target profit margin (%)<input id="margin" type="number" min="0" max="99" step="any" value="15" required></label>
+<small id="settingsStatus">Settings save in this browser.</small>
+</details>
+</form>
+<script>
+const field = id => document.getElementById(id);
+const number = id => field(id).valueAsNumber || 0;
+const money = value => new Intl.NumberFormat('en-US', {style:'currency',currency:'USD'}).format(value);
+const settings = ['overhead','vehicle','owner','easy','medium','hard','minimum','margin'];
+const jobInputs = ['miles','hours','minutes','helperHours','helperMinutes','extras','discount'];
+const key = 'alex-delivery-pricing-v3';
+const form = field('calculator');
+const duration = (hours, minutes) => number(hours) + number(minutes) / 60;
+const valid = id => field(id).validity.valid;
+const entered = id => field(id).value !== '';
+try {
+  const saved = JSON.parse(localStorage.getItem(key) || '{}');
+  for (const id of settings) {
+    if (typeof saved?.[id] === 'number') {
+      field(id).value = saved[id];
+      if (!valid(id)) field(id).value = field(id).defaultValue;
+    }
+  }
+} catch {
+  field('settingsStatus').textContent = 'Saved settings could not be loaded.';
+}
+function calculate() {
+  const helper = field('helper').value;
+  field('helperTime').hidden = !helper;
+  const helperInputs = ['helperHours','helperMinutes'];
+  for (const id of helperInputs) field(id).disabled = !helper;
+  const ready = [...settings, ...jobInputs].every(valid) &&
+    (entered('hours') || entered('minutes')) &&
+    (!helper || duration(...helperInputs) > 0);
+  field('copy').textContent = 'Copy customer quote';
+  field('copy').disabled = true;
+  field('warning').textContent = '';
+  field('prompt').hidden = ready;
+  if (!ready) {
+    for (const id of ['suggested','total','floor','profit']) field(id).textContent = '—';
+    field('breakdown').textContent = '';
+    field('prompt').textContent = 'Enter valid miles and job time. If using a helper, enter paid helper time.';
+    return;
+  }
+  const alexPay = duration('hours','minutes') * number('owner');
+  const helperPay = helper ? duration(...helperInputs) * number(helper) : 0;
+  const vehicle = number('miles') * number('vehicle');
+  const overhead = number('overhead');
+  const extras = number('extras');
+  const estimatedCost = alexPay + helperPay + vehicle + overhead + extras;
+  const floor = Math.ceil((Math.max(number('minimum'), estimatedCost) - 1e-9) * 100) / 100;
+  const target = Math.max(floor, estimatedCost / (1 - number('margin') / 100));
+  const suggested = Math.ceil((target - 1e-9) / 5) * 5;
+  const total = Math.round(suggested * (100 - number('discount'))) / 100;
+  field('suggested').textContent = money(suggested);
+  field('floor').textContent = money(floor);
+  field('total').textContent = money(total);
+  field('profit').textContent = money(total - estimatedCost);
+  field('breakdown').textContent = [
+    ['Alex’s pay',alexPay],['Helper pay',helperPay],['Truck and trailer',vehicle],
+    ['Overhead',overhead],['Other costs',extras]
+  ].map(([label, amount]) => label + ' ' + money(amount)).join(' · ');
+  if (total < floor) {
+    field('warning').textContent = 'Below your minimum by ' + money(floor - total) + '. Reduce the discount to copy this quote.';
+  } else {
+    field('copy').disabled = false;
+  }
+}
+form.addEventListener('submit', event => event.preventDefault());
+form.addEventListener('input', event => {
+  if (settings.includes(event.target.id) && settings.every(valid)) {
+    try {
+      localStorage.setItem(key, JSON.stringify(Object.fromEntries(settings.map(id => [id, number(id)]))));
+      field('settingsStatus').textContent = 'Settings saved in this browser.';
+    } catch {
+      field('settingsStatus').textContent = 'This browser could not save your settings.';
+    }
+  }
+  calculate();
+});
+field('reset').onclick = () => {
+  for (const id of jobInputs) field(id).value = '';
+  field('helper').value = '';
+  calculate();
+  field('miles').focus();
+};
+field('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText('Delivery quote: ' + field('total').textContent);
+    field('copy').textContent = 'Copied!';
+  } catch {
+    field('warning').textContent = 'Copy the displayed customer total manually.';
+  }
+};
+calculate();
+</script>
+</html>
